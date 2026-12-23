@@ -30,6 +30,7 @@ On some slides the film plays first and the text follows. Press once more to bri
 - `The-Heat-Within.pptx`: 10 slides, the film plays behind every one, text fades in by itself, speaker notes included.
 - `The-Heat-Within-movie.mp4`: the same 10 slides as a self-running film, no sound.
 - `The-Heat-Within-10-slides.pdf`: still version.
+- `The-Heat-Within-speaking-script.pdf`: six-minute script for six speakers, timed to the website.
 
 ## What is in it
 
