@@ -23,7 +23,7 @@ Then open http://localhost:8000. GitHub Pages also works (Settings, Pages, deplo
 | F | Full screen |
 | S | Sound on or off |
 
-On some slides the film plays first and the text follows. Press once more to bring the text in early.
+Only the opening film travels between moments. Chapter slides cut straight from one to the next.
 
 ## Slides
 
