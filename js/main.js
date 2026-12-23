@@ -3,7 +3,7 @@
   const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, END = 143, STOPS = [5, 20.5, 35.2, 48, 60, 77, 86.4, 104, 116.5, 132.5, 143];
   let film = null, snd = new Sound(), P = 0, W = innerWidth, H = innerHeight, auto = null, idleT = 0;
-  const F = $('#film'), scenes = $$('.scene').map(el => ({ el, st: $('.stage', el), beats: $$('.beat', el), imgs: $$('.stack img', el), vid: $('video.bg', el) }));
+  const F = $('#film'), scenes = $$('.scene').map(el => ({ el, st: $('.stage', el), beats: $$('.beat', el), air: $('.air', el), shade: $('.shade', el), shots: $$('.shot', el).map(e => ({ e, b: +e.dataset.b, t: +e.dataset.t || 0, film: e.tagName === 'VIDEO', on: false, t0: 0 })) }));
 
   // ----- content built from data -----
   $('#lulc').innerHTML = [[1990, 132.45, 161.03, 641.49], [2000, 181.55, 185.55, 569.10], [2010, 276.46, 203.84, 452.10], [2019, 305.24, 226.60, 357.47]].map(([y, a, b, c]) => {
@@ -55,15 +55,31 @@
   const lay = () => { W = innerWidth; H = innerHeight; scenes.forEach(s => { s.n = s.beats.length; s.el.style.height = `${(s.n * 1.15 + .85) * 100}vh`; s.top = 0; }); scenes.forEach(s => s.top = s.el.offsetTop); sys($('#sys'), 0); sys($('#sys2'), 1); map.last = -1; };
   const vh = () => $('.stage').offsetHeight || H, filmLen = () => F.offsetHeight - vh();
   const beatY = (s, i) => s.top + ((i + .5) * 1.15 - .15 + .5 * .0) * H;            // scroll position at which beat i is fully shown
-  let stops = []; const mkStops = () => { const L = filmLen(); stops = STOPS.map(p => ({ y: p / END * L, p })); scenes.forEach((s, k) => s.beats.forEach((b, i) => stops.push({ y: beatY(s, i), s: k }))); stops.push({ y: $('#credits').offsetTop }); };
+  let stops = []; const mkStops = () => { const L = filmLen(); stops = STOPS.map(p => ({ y: p / END * L, p })); scenes.forEach((s, k) => s.beats.forEach((b, i) => stops.push({ y: beatY(s, i), s: k, b: i }))); stops.push({ y: $('#credits').offsetTop }); };
+
+  // ----- the film behind the chapters: each slide has its own moving shot -----
+  let hold = null;                                                        // a slide whose text waits while its shot plays
+  const clips = {}, clip = u => clips[u] ||= fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.blob(); }).then(b => URL.createObjectURL(b.type.startsWith('video') ? b : new Blob([b], { type: 'video/mp4' }))).catch(() => u);   // from memory, so a slide never waits on the network
+  const fetchShots = k => {
+    const s = scenes[k]; if (!s || s.got) return; s.got = true;
+    s.shots.forEach(h => {
+      if (h.e.dataset.poster) h.e.poster = h.e.dataset.poster; if (!h.film) h.e.src = h.e.dataset.src; else { h.e.preload = 'auto'; clip(h.e.dataset.src).then(u => { h.e.src = u; if (h.on && !calm) h.e.play().catch(() => {}); }); }
+      if (h.film && h.t) h.e.addEventListener('ended', () => { h.e.currentTime = h.t + 1; if (h.on && !calm) h.e.play().catch(() => {}); });   // back to the start of the seamless hold
+    });
+    $$('img[loading]', s.el).forEach(m => m.loading = 'eager'); if (s.air) s.air.src = s.air.dataset.src;
+  };
+  const enter = (h, now, back) => { h.on = true; h.t0 = now - (back ? 12000 : 0); if (!h.film) return; const at = back || calm ? h.t : 0; if (h.t && Math.abs(h.e.currentTime - at) > .05) h.e.currentTime = at; if (!calm) h.e.play().catch(() => {}); };
+  const leave = h => { h.on = false; if (h.film) h.e.pause(); };
+  const aim = t => { hold = null; if (calm || t.b === undefined) return; const s = scenes[t.s], h = s.shots.find(h => h.b === t.b && +h.e.dataset.hold); if (h && !(h.on && h.e.currentTime > +h.e.dataset.hold)) hold = { b: s.beats[t.b], h, until: +h.e.dataset.hold, dead: performance.now() + (+h.e.dataset.hold + 4) * 1000 }; };
 
   // ----- playing to a moment -----
   const go = (y, ms) => { y = clamp(y, 0, document.documentElement.scrollHeight - H); if (calm) { auto = null; scrollTo(0, y); P = y / filmLen() * END; return; } auto = { a: scrollY, b: y, t: performance.now(), ms }; };
   const next = d => {
+    if (d > 0 && hold && !auto) { hold = null; return; }
     const y = auto ? auto.b : scrollY, e = 6; let i = d > 0 ? stops.findIndex(s => s.y > y + e) : stops.length - 1 - [...stops].reverse().findIndex(s => s.y < y - e); if (i < 0 || i >= stops.length) return d < 0 ? go(0, 1200) : 0;
-    const t = stops[i], from = auto ? scrollY : y, dp = Math.abs(t.y - from) / filmLen() * END; go(t.y, t.p ? clamp(dp * 560, 1600, 13000) / (d < 0 ? 2.6 : 1) : 1500);
+    const t = stops[i]; if (d > 0) aim(t); else hold = null; const from = auto ? scrollY : y, dp = Math.abs(t.y - from) / filmLen() * END; go(t.y, t.p ? clamp(dp * 560, 1600, 13000) / (d < 0 ? 2.6 : 1) : 1900);
   };
-  const toScene = k => { k === 0 ? go(0, 900) : k > scenes.length ? go($('#credits').offsetTop, 900) : go(beatY(scenes[k - 1], 0), 900); menu(false); };
+  const toScene = k => { hold = null; if (k > 0 && k <= scenes.length) aim({ s: k - 1, b: 0 }); k === 0 ? go(0, 900) : k > scenes.length ? go($('#credits').offsetTop, 900) : go(beatY(scenes[k - 1], 0), 900); menu(false); };
 
   // ----- each frame -----
   const caps = $$('.cap').map(e => ({ e, a: +e.dataset.a, b: +e.dataset.b, o: -1 })), ring = $('#ring'), title = $('#title'); let capO = '', perf = { t: 0, n: 0, l: 0 }, cur = -1;
@@ -71,6 +87,7 @@
   function tick(now) {
     requestAnimationFrame(tick);
     if (auto) { const k = clamp((now - auto.t) / auto.ms), long = auto.ms > 2500, e = long ? (k < .12 ? k * k / .24 : k > .88 ? 1 - (1 - k) * (1 - k) / .24 - 0 : (k - .06)) : k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; const lo = .06, hi = .94; const q = long ? clamp(k < .12 ? k * k / .24 / .88 : k > .88 ? 1 - (1 - k) * (1 - k) / .24 / .88 : (k - lo) / .88) : e; scrollTo(0, auto.a + (auto.b - auto.a) * q); if (k >= 1) auto = null; }
+    const dt = Math.min(100, now - (tick.l || now)); tick.l = now; if (hold && ((hold.h.on && hold.h.e.currentTime >= hold.until) || now > hold.dead)) hold = null;
     const y = scrollY, L = filmLen(), inFilm = y < L + H;
     if (film && film.ready && inFilm) {
       const want = clamp(y / L) * END; P += (want - P) * (calm || Math.abs(want - P) > 30 ? 1 : auto ? .22 : .085); if (Math.abs(want - P) < .002) P = want;
@@ -83,14 +100,23 @@
     snd.set(P, y < L + H * .5 ? 1 : 0);
     scenes.forEach((s, k) => {
       const q = (y - s.top) / H, on = q > -1.05 && q < s.n * 1.15 + .9;
-      if (s.vid) { if (on && !s.vid.src) s.vid.src = s.vid.dataset.src; if (on && !calm) s.vid.paused && s.vid.play().catch(() => {}); else if (!s.vid.paused) s.vid.pause(); }
-      if (!on) return; const x = (q + .15) / 1.15, prog = clamp(q / (s.n * 1.15));          // beat i is centred at i + .5
-      s.beats.forEach((b, i) => { const last = i === s.n - 1, d = x - (i + .5), o = d < 0 ? clamp((d + .5) / .24) * clamp((d + .56) / .1) : last ? 1 : clamp((.5 - d) / .2); css(b, 'visibility', o > 0 ? 'visible' : 'hidden'); css(b, 'opacity', o.toFixed(2)); css(b, 'transform', calm ? 'none' : `translateY(${((d < 0 ? 1 - o : o - 1) * 26).toFixed(1)}px)`); const g = clamp((d + .42) / .34); if (b._g !== g) { b._g = g; b.style.setProperty('--g', (1 - Math.pow(1 - g, 3)).toFixed(3)); $$('.dr', b).forEach(p => { p.style.strokeDasharray = 1; p.style.strokeDashoffset = 1 - g; }); } });
-      s.imgs.forEach((m, i) => { css(m, 'opacity', i ? clamp((x - i + .06) / .2 + .2).toFixed(2) : '1'); css(m, 'transform', calm ? 'none' : `scale(${(1.03 + prog * .09).toFixed(4)})`); });
-      if (s.el.id === 'growth') { const w = clamp((x - .86) / .5), e = w * w * (3 - 2 * w); css($('#ls19'), 'clipPath', `inset(0 ${((1 - e) * 100).toFixed(2)}% 0 0)`); { const w0 = $('#ls19').offsetWidth; css($('#wipe'), 'left', (W - w0 + e * w0).toFixed(1) + 'px'); } css($('#wipe'), 'opacity', e > .001 && e < .999 ? '1' : '0'); css($('.sat', s.el), 'transform', calm ? 'none' : `scale(${(1 + prog * .07).toFixed(4)})`); css($('.sat', s.el), 'opacity', (1 - .62 * clamp((x - 1.9) / .3)).toFixed(2)); }
-      if (s.el.id === 'night') { const n = clamp((x - .84) / .34); drawMap(Math.round(n * n * (3 - 2 * n) * 24) / 24); }
+      css(s.st, 'display', on ? 'block' : 'none'); if (on) { fetchShots(k); fetchShots(k + 1); }
+      if (s.air && s.got && !calm) { if (on && s.air.paused) s.air.play().catch(() => {}); else if (!on && !s.air.paused) s.air.pause(); }
+      if (!on) { s.shots.forEach(h => h.on && leave(h)); return; }
+      css(s.st, 'opacity', clamp((q + (k ? .75 : 1)) / .55).toFixed(3)); let lit = 0;
+      const x = (q + .15) / 1.15;          // beat i is centred at i + .5
+      s.beats.forEach((b, i) => { b._w = hold && hold.b === b ? 0 : Math.min(1, (b._w ?? 1) + dt / 900); const last = i === s.n - 1, d = x - (i + .5), o = b._w * (d < 0 ? clamp((d + .5) / .24) * clamp((d + .56) / .1) : last ? 1 : clamp((.5 - d) / .2)); lit = Math.max(lit, o); css(b, 'visibility', o > 0 ? 'visible' : 'hidden'); css(b, 'opacity', o.toFixed(2)); css(b, 'transform', calm ? 'none' : `translateY(${((d < 0 ? 1 - o : o - 1) * 26).toFixed(1)}px)`); const g = clamp((d + .42) / .34) * b._w; if (b._g !== g) { b._g = g; b.style.setProperty('--g', (1 - Math.pow(1 - g, 3)).toFixed(3)); $$('.dr', b).forEach(p => { p.style.strokeDasharray = 1; p.style.strokeDashoffset = 1 - g; }); } });
+      if (s.shade) css(s.shade, 'opacity', (.22 + .78 * lit).toFixed(2));
+      const live = calm ? 0 : now / 1000, shown = s.shots.map(h => h.b ? clamp((x - h.b + .06) / .2 + .2) : 1);
+      s.shots.forEach((h, i) => {
+        const o = shown[i], vis = o > 0 && !shown.some((v, m) => m > i && v >= 1); if (vis && !h.on) enter(h, now, x > h.b + .75); else if (!vis && h.on) leave(h);
+        css(h.e, 'opacity', o.toFixed(2)); css(h.e, 'visibility', vis ? 'visible' : 'hidden');
+        if (vis && !h.film && !calm) { const t = (now - h.t0) / 1000; css(h.e, 'transform', `translate3d(${(1.5 * Math.sin(t * .13)).toFixed(3)}%,${(1.1 * Math.sin(t * .09)).toFixed(3)}%,0) scale(${(1.09 + .03 * Math.sin(t * .11 - 1.5) + .2 * Math.exp(-t / 2.6)).toFixed(5)})`); }
+      });
+      if (s.el.id === 'growth') { const w = clamp((x - .86) / .5), e = w * w * (3 - 2 * w); css($('#ls19'), 'clipPath', `inset(0 ${((1 - e) * 100).toFixed(2)}% 0 0)`); { const w0 = $('#ls19').offsetWidth; css($('#wipe'), 'left', (W - w0 + e * w0).toFixed(1) + 'px'); } css($('#wipe'), 'opacity', e > .001 && e < .999 ? '1' : '0'); css($('.sat', s.el), 'transform', calm ? 'none' : `scale(${(1.045 + .035 * Math.sin(live * .16)).toFixed(5)})`); css($('.sat', s.el), 'opacity', (1 - clamp((x - 1.9) / .3)).toFixed(2)); }
+      if (s.el.id === 'night') { const n = clamp((x - .84) / .34); drawMap(Math.round(n * n * (3 - 2 * n) * 24) / 24); css(map.c, 'transform', calm ? 'none' : `scale(${(1.05 + .045 * Math.sin(live * .17)).toFixed(5)})`); }
     });
-    const c = y < L + H * .4 ? 0 : y > $('#credits').offsetTop - H * .5 ? scenes.length + 1 : 1 + Math.max(0, scenes.findIndex((s, i) => y < (scenes[i + 1] ? scenes[i + 1].top : 1e9) - H * .5)); if (c !== cur) { cur = c; $$('#menu button').forEach((b, i) => b.setAttribute('aria-current', i === c)); }
+    const c = y < L + H * .4 ? 0 : y > $('#credits').offsetTop - H * .5 ? scenes.length + 1 : 1 + Math.max(0, scenes.findIndex((s, i) => y < (scenes[i + 1] ? scenes[i + 1].top : 1e9) - H * .5)); if (c !== cur) { cur = c; if (c === 0) fetchShots(0); $$('#menu button').forEach((b, i) => b.setAttribute('aria-current', i === c)); }
     css($('#prog i'), 'transform', `scaleX(${(y / Math.max(1, document.documentElement.scrollHeight - H)).toFixed(4)})`);
   }
 
@@ -106,7 +132,7 @@
     if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(k) || (k === ' ' && !onBtn && !e.shiftKey)) { e.preventDefault(); next(1); } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k) || (k === ' ' && !onBtn)) { e.preventDefault(); next(-1); }
     else if (k === 'Home') { e.preventDefault(); toScene(0); } else if (k === 'End') { e.preventDefault(); toScene(99); } else if (k === 'Escape') menu(false); else if (/^[1-7]$/.test(k)) toScene(+k); else if (k === 'f' || k === 'F') full(); else if (k === 's' || k === 'S') sound(!snd.on);
   });
-  for (const ev of ['wheel', 'touchstart']) addEventListener(ev, () => { auto = null; if (!$('#menu').hidden) return; }, { passive: true });
+  for (const ev of ['wheel', 'touchstart']) addEventListener(ev, () => { auto = null; hold = null; if (!$('#menu').hidden) return; }, { passive: true });
   for (const ev of ['mousemove', 'touchstart', 'focusin']) addEventListener(ev, wake, { passive: true });
   document.addEventListener('pointerdown', e => { if (!$('#menu').hidden && !e.target.closest('#menu,#bChap')) menu(false); });
   let rz = 0, lw = 0; const relay = () => { lay(); mkStops(); }; addEventListener('resize', () => { if (innerWidth === lw && Math.abs(innerHeight - H) < 130 && 'ontouchstart' in window) return; lw = innerWidth; clearTimeout(rz); rz = setTimeout(relay, 120); });

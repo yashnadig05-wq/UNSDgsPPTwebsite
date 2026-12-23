@@ -23,6 +23,8 @@ Then open http://localhost:8000. GitHub Pages also works (Settings, Pages, deplo
 | F | Full screen |
 | S | Sound on or off |
 
+On some slides the film plays first and the text follows. Press once more to bring the text in early.
+
 ## Slides
 
 - `The-Heat-Within.pptx`: 10 slides, the film plays behind every one, text fades in by itself, speaker notes included.
@@ -32,6 +34,7 @@ Then open http://localhost:8000. GitHub Pages also works (Settings, Pages, deplo
 ## What is in it
 
 - `js/film.js`, `js/shaders.js`: the opening film, drawn with WebGL2. No libraries.
+- `assets/film/`: a moving shot for each chapter slide, cut from the opening film.
 - `js/main.js`: scrolling, chapters, presenter keys, charts and maps.
 - `js/sound.js`: wind, hum and fire, made in the browser.
 - `assets/`: photographs, footage, satellite images and fonts, all free to use.
