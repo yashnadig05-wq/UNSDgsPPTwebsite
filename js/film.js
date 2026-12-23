@@ -50,7 +50,7 @@ class Film {
     const range = (d, n) => Array.from({ length: n }, (_, i) => `${A}seq/${d}/${String(i).padStart(3, '0')}.webp`);
     this.seq = { sun: { f: range('sun', 46) }, man: { f: range('man', 86) }, mand: { f: range('mand', 20) } };
     const jobs = [...imgs.map(n => async () => { this.tex[n.split('.')[0]] = this.img(await this.bmp(A + 'img/' + n), true); })];
-    for (const k in this.seq) { const q = this.seq[k]; q.b = []; q.c = new Map(); q.t = this.mk(); q.cur = -1; q.f.forEach((u, i) => jobs.push(async () => { q.b[i] = await this.blob(u); })); }
+    for (const k in this.seq) { const q = this.seq[k]; q.b = []; q.c = new Map(); q.t = this.mk(); q.cur = -1; jobs.push(async () => { const L = await (await this.blob(`${A}seq/${k}.json`)).text(); JSON.parse(L).forEach((b, i) => { const r = atob(b), n = new Uint8Array(r.length); for (let j = 0; j < n.length; j++) n[j] = r.charCodeAt(j); q.b[i] = new Blob([n], { type: 'image/webp' }); }); }); }
     let done = 0; const tot = jobs.length + 2; const step = () => onp && onp(++done / tot);
     const run = async () => { while (jobs.length) { await jobs.shift()(); step(); } };
     // the clips stream on their own; they are needed later in the film
