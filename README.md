@@ -23,7 +23,7 @@ Then open http://localhost:8000. GitHub Pages also works (Settings, Pages, deplo
 | F | Full screen |
 | S | Sound on or off |
 
-Only the opening film travels between moments. Chapter slides cut straight from one to the next.
+Only the opening film travels between moments. Between chapter slides, matching parts glide into each other (View Transitions; older browsers cut straight across).
 
 ## Slides
 

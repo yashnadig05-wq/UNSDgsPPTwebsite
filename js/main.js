@@ -72,9 +72,32 @@
 
 
   // ----- playing to a moment -----
-  const go = (y, ms) => { y = clamp(y, 0, document.documentElement.scrollHeight - H); if (calm || !ms) { auto = null; scrollTo(0, y); P = y / filmLen() * END; return; } auto = { a: scrollY, b: y, t: performance.now(), ms }; };
+  // match and move: each part of a slide glides into its counterpart on the next one
+  let pend = null, run = null, named = [];
+  const ITEMS = '.duel>div,.three>div,.pair>p,.bars>p,.alert>p,.acts>li,.goals>p,.sdg>p,.big,#lulc>p:not(.k),#gantt i,#sys>svg,#sys2>svg';
+  const name = () => {                                                    // give the parts now on screen their shared names
+    const y = scrollY, L = filmLen(); let root, bg, parts = [];
+    if (y <= L + 2) { root = $('#title'); parts = [['title', $('h1', root)], ['text0', $('p', root)]]; bg = 'film'; }
+    else if (y >= $('#credits').offsetTop - 2) { root = $('#credits'); parts = [['title', $('h2', root)]]; bg = 'credits'; }
+    else {
+      const s = scenes.filter(s => s.st.style.display === 'block').pop(); if (!s) return ''; root = s.beats.find(b => b.style.visibility === 'visible'); if (!root) return '';
+      parts = [['title', $('h2,.say', root)], ['year', $('.year', root)], ['src', $('.src', root)]];
+      $$(ITEMS, root).forEach((e, i) => parts.push(['item' + i, e])); [...root.children].filter(e => e.matches('p:not(.src):not(.big):not(.year):not(.say)')).forEach((e, i) => parts.push(['text' + i, e]));
+      bg = s.el.id === 'growth' && root !== s.beats[2] ? 'land' : s.el.id === 'night' ? 'map' : s.shots.filter(h => h.e.style.visibility === 'visible').map(h => h.e.dataset.src).pop();
+    }
+    named = parts.filter(([, e]) => e && e.getClientRects().length).map(([n, e]) => { e.style.viewTransitionName = 'm-' + n; return e; }); return bg;
+  };
+  const unname = () => { named.forEach(e => { e.style.viewTransitionName = ''; }); named = []; };
+  const shift = y => {
+    const land = () => { scrollTo(0, y); P = clamp(y / filmLen()) * END; frame(performance.now()); };
+    if (calm || !document.startViewTransition || document.hidden) { land(); return; }
+    if (run) run.skipTransition(); pend = y; unname(); const was = name(), root = document.documentElement;
+    const t = run = document.startViewTransition(() => { unname(); land(); if (pend === y) pend = null; root.classList.toggle('samebg', name() === was); });
+    t.ready.catch(() => {}); t.finished.catch(() => {}).then(() => { if (run === t) { run = null; unname(); } });
+  };
+  const go = (y, ms) => { y = clamp(y, 0, document.documentElement.scrollHeight - H); if (calm || !ms) { auto = null; shift(y); return; } auto = { a: scrollY, b: y, t: performance.now(), ms }; };
   const next = d => {
-    const y = auto ? auto.b : scrollY, e = 6; let i = d > 0 ? stops.findIndex(s => s.y > y + e) : stops.length - 1 - [...stops].reverse().findIndex(s => s.y < y - e); if (i < 0 || i >= stops.length) return d < 0 ? go(0, 1200) : 0;
+    const y = auto ? auto.b : pend ?? scrollY, e = 6; let i = d > 0 ? stops.findIndex(s => s.y > y + e) : stops.length - 1 - [...stops].reverse().findIndex(s => s.y < y - e); if (i < 0 || i >= stops.length) return d < 0 ? go(0, 1200) : 0;
     const t = stops[i], from = auto ? scrollY : y, dp = Math.abs(t.y - from) / filmLen() * END; go(t.y, t.p && from <= filmLen() + 2 ? clamp(dp * 560, 1600, 13000) / (d < 0 ? 2.6 : 1) : 0);
   };
   const toScene = k => { go(k === 0 ? 0 : k > scenes.length ? $('#credits').offsetTop : beatY(scenes[k - 1], 0), 0); menu(false); };
@@ -82,8 +105,8 @@
   // ----- each frame -----
   const caps = $$('.cap').map(e => ({ e, a: +e.dataset.a, b: +e.dataset.b, o: -1 })), ring = $('#ring'), title = $('#title'); let capO = '', perf = { t: 0, n: 0, l: 0 }, cur = -1;
   const css = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style[k] = v; } };
-  function tick(now) {
-    requestAnimationFrame(tick);
+  function tick(now) { requestAnimationFrame(tick); frame(now); }
+  function frame(now) {
     if (auto) { const k = clamp((now - auto.t) / auto.ms), long = auto.ms > 2500, e = long ? (k < .12 ? k * k / .24 : k > .88 ? 1 - (1 - k) * (1 - k) / .24 - 0 : (k - .06)) : k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; const lo = .06, hi = .94; const q = long ? clamp(k < .12 ? k * k / .24 / .88 : k > .88 ? 1 - (1 - k) * (1 - k) / .24 / .88 : (k - lo) / .88) : e; scrollTo(0, auto.a + (auto.b - auto.a) * q); if (k >= 1) auto = null; }
 
     const y = scrollY, L = filmLen(), inFilm = y < L + H;

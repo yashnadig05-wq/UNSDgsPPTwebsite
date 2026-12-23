@@ -141,3 +141,27 @@ img.shot{filter:brightness(.78) contrast(1.05) saturate(.88) sepia(.12)}
 #credits{position:relative;z-index:2}
 #works img.shot{filter:brightness(.58) contrast(1.02) saturate(.8) sepia(.12)}
 #growth .beat.wide{background:#0b0706cc}
+
+/* match and move between chapter slides (js/main.js names the matching parts) */
+#bar{view-transition-name:bar}#prog{view-transition-name:prog}#step{view-transition-name:step}
+::view-transition{background:#0b0706}
+::view-transition-group(*){animation-duration:.95s;animation-timing-function:cubic-bezier(.62,.02,.16,1)}
+::view-transition-old(*),::view-transition-new(*){height:100%;width:100%;object-fit:none;object-position:0 0;overflow:visible;mix-blend-mode:normal}
+::view-transition-old(*){animation:mm-out .26s .3s linear both}
+::view-transition-new(*){animation:mm-in .26s .26s linear both}
+::view-transition-old(*):only-child{animation:mm-leave .4s ease-in both}
+::view-transition-new(*):only-child{animation:mm-arrive .7s .3s cubic-bezier(.16,.8,.3,1) both}
+::view-transition-old(root){animation:mm-push .95s cubic-bezier(.62,.02,.16,1) both;object-fit:fill}
+::view-transition-new(root){animation:mm-in .8s .08s ease-in-out both,mm-settle .95s cubic-bezier(.62,.02,.16,1) both;object-fit:fill}
+::view-transition-old(bar),::view-transition-old(prog),::view-transition-old(step){animation:none;opacity:0}
+::view-transition-new(bar),::view-transition-new(prog),::view-transition-new(step){animation:none;opacity:1}
+::view-transition-group(m-item0){animation-delay:.03s}::view-transition-group(m-item1){animation-delay:.08s}::view-transition-group(m-item2){animation-delay:.13s}::view-transition-group(m-item3){animation-delay:.18s}::view-transition-group(m-item4){animation-delay:.23s}
+::view-transition-group(m-text0),::view-transition-group(m-text1){animation-delay:.1s}::view-transition-group(m-src){animation-delay:.15s}
+.samebg::view-transition-old(root){animation:none}
+.samebg::view-transition-new(root){animation:mm-in .8s .08s ease-in-out both}
+@keyframes mm-out{to{opacity:0}}
+@keyframes mm-in{from{opacity:0}}
+@keyframes mm-leave{to{opacity:0;transform:translateX(-90px)}}
+@keyframes mm-arrive{from{opacity:0;transform:translateX(150px)}}
+@keyframes mm-push{to{transform:scale(1.12)}}
+@keyframes mm-settle{from{transform:scale(1.16)}}
