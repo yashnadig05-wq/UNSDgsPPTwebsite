@@ -23,6 +23,12 @@ Then open http://localhost:8000. GitHub Pages also works (Settings, Pages, deplo
 | F | Full screen |
 | S | Sound on or off |
 
+## Slides
+
+- `The-Heat-Within.pptx`: 10 slides, the film plays behind every one, text fades in by itself, speaker notes included.
+- `The-Heat-Within-movie.mp4`: the same 10 slides as a self-running film, no sound.
+- `The-Heat-Within-10-slides.pdf`: still version.
+
 ## What is in it
 
 - `js/film.js`, `js/shaders.js`: the opening film, drawn with WebGL2. No libraries.
