@@ -1,7 +1,7 @@
 // Page behaviour: scroll drives the film and the chapters; keys and buttons play to the next moment.
 {
   const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, END = 143, STOPS = [3.6, 20.5, 35.2, 48, 60, 77, 86.4, 104, 116.5, 132.5, 143];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, END = 143, STOPS = [5, 20.5, 35.2, 48, 60, 77, 86.4, 104, 116.5, 132.5, 143];
   let film = null, snd = new Sound(), P = 0, W = innerWidth, H = innerHeight, auto = null, idleT = 0;
   const F = $('#film'), scenes = $$('.scene').map(el => ({ el, st: $('.stage', el), beats: $$('.beat', el), imgs: $$('.stack img', el), vid: $('video.bg', el) }));
 
